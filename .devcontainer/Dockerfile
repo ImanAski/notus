@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/go:2-1.23-bookworm
+FROM golang:1.25
 
 # [Optional] Uncomment this section to install additional OS packages.
 # RUN apt-get update && export DEBIAN_FRONTEND=noninteractive \

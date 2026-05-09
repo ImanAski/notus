@@ -9,9 +9,9 @@ import (
 )
 
 type Edge struct {
-	ID        string         `gorm:"primaryKey;type:string" json:"id"`
-	From      string         `gorm:"primaryKey;type:string;not null" json:"from"`
-	To        string         `gorm:"primaryKey;type:string;not null" json:"to"`
+	ID        string         `gorm:"primaryKey;type:uuid;default:gen_random_uuid()" json:"id"`
+	From      string         `gorm:"primaryKey;type:uuid;not null" json:"from"`
+	To        string         `gorm:"primaryKey;type:uuid;not null" json:"to"`
 	Weight    float64        `gorm:"default:1.0" json:"weight"`
 	Metadata  datatypes.JSON `gorm:"type:jsonb" json:"metadata"`
 	CreatedAt time.Time      `json:"created_at"`

@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"notus/repo"
 )
 
@@ -12,18 +13,34 @@ var (
 
 type NoteService interface {
 	FindNote(ctx context.Context, id string) (repo.Note, error)
+	ListNotes(ctx context.Context, limit, offset int) ([]repo.Note, error)
 	CreateNote(ctx context.Context, title, content string) (repo.Note, error)
 	DeleteNote(ctx context.Context, id string) error
+	SearchVector(ctx context.Context, text string, threshold float64) ([]repo.Note, error)
 }
 
 type noteService struct {
-	noteRepo repo.NoteRepo
+	noteRepo         repo.NoteRepo
+	embeddingService EmbeddingService
 }
 
-func NewNoteService(nrepo repo.NoteRepo) NoteService {
+func NewNoteService(nrepo repo.NoteRepo, es EmbeddingService) NoteService {
 	return &noteService{
-		noteRepo: nrepo,
+		noteRepo:         nrepo,
+		embeddingService: es,
 	}
+}
+
+func (ns *noteService) SearchVector(ctx context.Context, text string, threshold float64) ([]repo.Note, error) {
+	embedding, err := ns.embeddingService.Generate(text)
+	if err != nil {
+		return nil, err
+	}
+	return ns.noteRepo.SearchVector(embedding.Slice(), 10)
+}
+
+func (ns *noteService) ListNotes(ctx context.Context, limit, offset int) ([]repo.Note, error) {
+	return ns.noteRepo.List(ctx, limit, offset)
 }
 
 func (ns *noteService) FindNote(ctx context.Context, id string) (repo.Note, error) {
@@ -35,9 +52,17 @@ func (ns *noteService) FindNote(ctx context.Context, id string) (repo.Note, erro
 }
 
 func (ns *noteService) CreateNote(ctx context.Context, title, content string) (repo.Note, error) {
+	fullText := fmt.Sprintf("%s\n\n%s", title, content)
+
+	embedding, err := ns.embeddingService.Generate(string(fullText))
+	if err != nil {
+		return repo.Note{}, err
+	}
+
 	note := repo.Note{
-		Title:   title,
-		Content: content,
+		Title:     title,
+		Content:   content,
+		Embedding: embedding,
 	}
 
 	createdNote, err := ns.noteRepo.Save(ctx, note)

@@ -1,10 +1,9 @@
 package handlers
 
 import (
+	"github.com/gofiber/fiber/v3"
 	"net/http"
 	"notus/service"
-
-	"github.com/gofiber/fiber/v3"
 )
 
 type NoteHandler struct {
@@ -28,12 +27,30 @@ func (nh *NoteHandler) GetNote(c fiber.Ctx) error {
 	return c.Status(http.StatusOK).JSON(note)
 }
 
-// TODO: implement me
+func (nh *NoteHandler) SearchNotes(c fiber.Ctx) error {
+	text := c.Query("q")
+
+	notes, err := nh.noteService.SearchVector(c.Context(), text, 10)
+	if err != nil {
+		return err
+	}
+	return c.Status(http.StatusOK).JSON(notes)
+}
+
 func (nh *NoteHandler) ListNotes(c fiber.Ctx) error {
-	var notes []string
-	notes = append(notes, "helloc")
-	notes = append(notes, "helloc")
-	notes = append(notes, "helloc")
+	//limit, err := strconv.ParseInt(c.Query("limit"), 10, 1)
+	//if err != nil {
+	//	return err
+	//}
+	//offset, err := strconv.ParseInt(c.Query("offset"), 10, 1)
+	//if err != nil {
+	//	return err
+	//}
+
+	notes, err := nh.noteService.ListNotes(c.Context(), int(10), int(0))
+	if err != nil {
+		return err
+	}
 
 	return c.Status(http.StatusOK).JSON(notes)
 }

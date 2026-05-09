@@ -1,30 +1,31 @@
 package main
 
 import (
+	"gorm.io/driver/postgres"
 	"log"
 	"notus/handlers"
 	"notus/repo"
 	"notus/service"
 
 	"github.com/gofiber/fiber/v3"
-	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )
 
 func main() {
-	db, err := gorm.Open(sqlite.Open("notes.db"), &gorm.Config{})
+	db, err := gorm.Open(postgres.Open("postgres://postgres:postgres@localhost:5432/notus?sslmode=disable"), &gorm.Config{})
 	if err != nil {
 		log.Fatalln(err)
 	}
 
-	// db.Exec("CREATE EXTENSION IF NOT EXISTS vector")
-	err = db.AutoMigrate(&repo.Note{}, &repo.Tag{})
+	db.Exec("CREATE EXTENSION IF NOT EXISTS vector")
+	err = db.AutoMigrate(&repo.Note{}, &repo.Tag{}, &repo.Edge{})
 	if err != nil {
-		log.Fatalln(err)
+		log.Fatalln(err.Error())
 	}
 
 	noteRepo := repo.NewUserRepo(db)
-	noteService := service.NewNoteService(noteRepo)
+	embeddingService := service.NewNomicService("http://localhost:11434/api/embeddings", "nomic-embed-text")
+	noteService := service.NewNoteService(noteRepo, embeddingService)
 	noteHandler := handlers.NewNoteHandler(noteService)
 
 	app := fiber.New(fiber.Config{})
@@ -32,6 +33,7 @@ func main() {
 	api := app.Group("/api/v1")
 
 	notes := api.Group("/notes")
+	notes.Get("/search", noteHandler.SearchNotes)
 	notes.Get("/:id", noteHandler.GetNote)
 	notes.Get("/", noteHandler.ListNotes)
 	notes.Post("", noteHandler.CreateNote)

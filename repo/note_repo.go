@@ -2,6 +2,7 @@ package repo
 
 import (
 	"context"
+	"github.com/pgvector/pgvector-go"
 	"time"
 
 	"github.com/google/uuid"
@@ -9,16 +10,18 @@ import (
 )
 
 type Note struct {
-	ID      string `gorm:"primaryKey;type:string" json:"id"`
+	ID      string `gorm:"primaryKey;type:uuid;default:gen_random_uuid()" json:"id"`
 	Title   string `gorm:"type:varchar(500);not null" json:"title"`
 	Content string `gorm:"type:text;not null" json:"content"`
 
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
+	Embedding pgvector.Vector `gorm:"type:vector(768)" json:"embedding,omitempty"`
+
 	Tags          []Tag  `gorm:"many2many:note_tags;" json:"tags"`
-	InboundEdges  []Edge `gorm:"foreignKey;To" json:"inbound_edges"`
-	OutboundEdges []Edge `gorm:"foreignKey;From" json:"outbound_edges"`
+	InboundEdges  []Edge `gorm:"foreignKey:To" json:"inbound_edges"`
+	OutboundEdges []Edge `gorm:"foreignKey:From" json:"outbound_edges"`
 }
 
 func (n *Note) BeforeCreate(tx *gorm.DB) (err error) {
@@ -40,6 +43,7 @@ type NoteRepo interface {
 	FindById(ctx context.Context, id string) (Note, error)
 	List(ctx context.Context, limit, offset int) ([]Note, error)
 	Save(ctx context.Context, note Note) (Note, error)
+	SearchVector(embedding []float32, threshold float64) ([]Note, error)
 	Delete(ctx context.Context, id string) error
 }
 
@@ -54,11 +58,25 @@ func NewUserRepo(db *gorm.DB) NoteRepo {
 
 func (ur *userRepo) List(ctx context.Context, limit, offset int) ([]Note, error) {
 	notes, err := gorm.G[Note](ur.db).
-		Preload("tags", nil).
+		Preload("Tags", nil).
 		Limit(limit).
 		Offset(offset).
 		Order("created_at DESC").
 		Find(ctx)
+	return notes, err
+
+}
+
+func (ur *userRepo) SearchVector(embedding []float32, threshold float64) ([]Note, error) {
+	var notes []Note
+	vec := pgvector.NewVector(embedding)
+
+	err := ur.db.
+		Select("*, embedding <=> ? as distance", vec).
+		Order("distance").
+		Limit(10).
+		Find(&notes).Error
+
 	return notes, err
 
 }
